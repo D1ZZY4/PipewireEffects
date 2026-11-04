@@ -179,8 +179,10 @@ in `docs/feature-matrix.md`:
 - The WebRTC far-end echo canceller. A native normalised-LMS canceller is
   implemented here (`crates/dsp/src/effects/echo_canceller/`) and takes its
   far-end reference from the output pipeline through a lock-free bus; it does not
-  adopt webrtc-audio-processing, delay estimation, double-talk detection, noise
-  suppression, AGC or the mobile mode.
+  adopt webrtc-audio-processing or its residual echo suppressor, but it does
+  provide its own decimated cross-correlation delay estimator, a double-talk
+  detector that freezes adaptation, a high-pass stage, an automatic gain and a
+  mobile mode.
 - Deep-learning noise suppression (needs ONNX model files and a runtime). RNNoise
   is the exception: it was adopted, through the `nnnoiseless` crate, because it is
   plain Rust with no model file to install.

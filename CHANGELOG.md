@@ -26,8 +26,11 @@ keeps working in the next.
   that subtracts the playback leaking into the microphone, with *Echo delay*,
   *Filter length*, *Adaptation*, *Mix* and *Output gain*. The far-end reference
   comes from the output pipeline through a new lock-free stereo bus in the
-  engine, so neither pipeline blocks the other. It is not WebRTC and has no delay
-  estimation or double-talk detector.
+  engine, so neither pipeline blocks the other. It is not WebRTC; *Automatic
+  delay* aligns the reference through a cross-correlation estimator, *Double-talk
+  detector* freezes adaptation while the local speaker is loud, *High-pass*
+  keeps rumble out of the filter, *Mode* (Mobile) caps the filter at 20 ms and
+  doubles the step, and *Automatic gain* lifts a quiet voice towards −20 dB.
 - Spectrum display options: *Shape* (bars, line, filled line), *Resolution*
   (24, 48 or 96 points), *Height* (compact, normal, tall), *Frequency range*
   (20 Hz to 20 kHz, 10 kHz or 5 kHz), *Transform* (2048, 4096, 8192 or 16384
@@ -197,8 +200,9 @@ keeps working in the next.
 - A noise reduction effect, the twenty-fourth, backed by
   [`nnnoiseless`](https://crates.io/crates/nnnoiseless), the Rust port of RNNoise:
   input and output gain, a dry/wet mix, and a voice-activity gate with its
-  threshold. It processes only at 48 kHz, the rate RNNoise is defined for; at any
-  other graph rate the stage passes the signal through. `nnnoiseless` keeps its
+  threshold. It processes at 48 kHz internally, the rate RNNoise is defined
+  for, and resamples the graph signal to and from that rate, so it works at
+  any negotiated graph rate. `nnnoiseless` keeps its
   window and DCT tables in a process-wide cell that is filled on first use, so the
   effect runs one frame of silence through a throwaway state when it is built, on
   the control thread, rather than letting the audio callback pay for it. It maps
@@ -292,7 +296,10 @@ keeps working in the next.
 - An *Start on login* switch that writes and removes
   `$XDG_CONFIG_HOME/autostart/io.github.D1ZZY4.PipewireEffects.desktop`.
 - A *Reconnect* button on the Devices page, shown when the engine has failed.
-- `make install`, a `PKGBUILD` and a Flatpak manifest.
+- `make install`, a `PKGBUILD` and a Flatpak manifest. An AppStream metainfo
+  ships beside the desktop entry and validates with `appstreamcli validate
+  --no-net --pedantic`; the Flatpak manifest vendors the crates from
+  `Cargo.lock` through `packaging/cargo-sources.json`.
 - Internationalization. Every user-facing string is translated through gettext,
   with a catalog in `po/` (`POTFILES.in`, `LINGUAS` and a generated
   `pipewire-effects.pot`) and `scripts/update-po.sh` to keep it current. Effect

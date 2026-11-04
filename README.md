@@ -124,8 +124,13 @@ desktop entry, both icon sets and the built-in preset:
 sudo make install
 ```
 
-`packaging/` carries a `PKGBUILD` for Arch and a Flatpak manifest; the Flatpak
-build still needs its generated `cargo-sources.json`.
+`packaging/` carries a `PKGBUILD` for Arch and a Flatpak manifest. The
+manifest vendors the crates from `Cargo.lock` through
+`packaging/cargo-sources.json`; after a dependency change, regenerate that
+file with the
+[flatpak-cargo-generator](https://github.com/flatpak/flatpak-builder-tools/tree/master/cargo)
+from the updated lockfile. The Flatpak build itself has not been run in this
+environment.
 
 ## Command line
 
@@ -407,14 +412,16 @@ Working, and honest about the gaps:
   synthesised responses instead of loading IRS files or SOFA responses, so it
   cannot reproduce a measured room or cabinet.
 - The echo canceller is a native normalised-LMS filter, not WebRTC. It needs the
-  Output pipeline's reference, so it only runs on the Input chain; it has no
-  delay estimation (the *Echo delay* parameter tells it where to look), no
-  double-talk detector and no residual echo suppression.
+  Output pipeline's reference, so it only runs on the Input chain; *Automatic
+  delay* aligns the reference through a cross-correlation estimator, *Double-talk
+  detector* freezes adaptation while you speak, *High-pass* keeps rumble out of
+  the filter, *Mode* (Mobile) caps the filter for handset-like devices and
+  *Automatic gain* lifts a quiet voice. It has no residual echo suppression.
 - Noise reduction is RNNoise, through the `nnnoiseless` crate. It runs the
-  standard model and therefore processes only at 48 kHz; at any other graph rate
-  it passes the signal through untouched and reports that instead of pretending to
-  filter it. Custom `.rnn` model files are not loaded, and the reference's
-  `release` grace period becomes a fixed release on the gate.
+  standard model at 48 kHz internally and resamples the graph signal to and
+  from that rate, so it works at any negotiated graph rate. Custom `.rnn`
+  model files are not loaded, and the reference's `release` grace period
+  becomes a fixed release on the gate.
 - The plugin-based and deep-learning effects of EasyEffects are not
   implemented. `docs/feature-matrix.md` lists every one with its status and the
   exact reason: LV2/LADSPA hosting is excluded by the self-contained Rust scope,

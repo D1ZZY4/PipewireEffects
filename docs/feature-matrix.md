@@ -122,7 +122,7 @@ Reference evidence refers to files under `references/`.
 | Tray icon | `src/main.cpp` (`QSystemTrayIcon`) | Not applicable | The reference is KDE-first and uses Qt's system tray. GNOME Shell provides no system tray, so on this target a tray icon would need a StatusNotifierItem implementation and a shell extension to be visible at all. *Start on login* plus the single-instance activation covers what the tray is used for there. |
 | Command line interface | `src/command_line_parser.cpp` | Implemented | `--help`, `--version`, `--preset`, `--device`, `--no-window`, `--list-presets`, `--list-devices`. |
 | Desktop file and icon | `src/contents/*.desktop.in`, icons | Implemented | `data/`. |
-| Flatpak / distribution packaging | `util/flatpak`, `PKGBUILD` | Partial | `make install`, a `PKGBUILD` and a Flatpak manifest exist and the `make install` tree was inspected; no package was built or installed into the system here. |
+| Flatpak / distribution packaging | `util/flatpak`, `PKGBUILD` | Partial | `make install`, a `PKGBUILD` and a Flatpak manifest exist and the `make install` tree was inspected; the manifest vendors the crates from `Cargo.lock` through `packaging/cargo-sources.json`, an AppStream metainfo ships alongside the desktop entry and validates with `appstreamcli validate --no-net --pedantic` (two pedantic notes recorded in `docs/architecture.md`). No package was built or installed into the system here. |
 
 ## 3. Test coverage in this repository
 
@@ -230,6 +230,15 @@ default. The preset row is now an
 canceller on the Output chain, the dry path defaults to -60 dB, and the virtual
 nodes carry `node.dont-fallback = true` (the configured default was verified on
 the real device after the live suite).
+
+The 2026-11-04 re-verification pass captured 32 light and 27 dark states on
+the same headless Wayland session plus `menu`, `menu-developer` and
+`preset-menu` on X11 with their popovers visible; no failed capture, no
+clipped control and no missing glyph was found. The dark *Diagnostics*
+capture read 627 GPU blocks, 0 fallbacks and 0 disagreements; the light one
+read 660, also with 0 fallbacks and 0 disagreements. The session default sink
+named a real device before and after the runs. See `docs/architecture.md`
+sections 12 and 13.
 
 ## 4. Deliberate exclusions and their justification
 

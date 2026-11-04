@@ -66,10 +66,16 @@ that the lockfile already holds the highest Rust-1.92-compatible set, and the
 versions in `Cargo.lock` match the newest release on crates.io for each:
 gtk4 0.11.5, libadwaita 0.9.2, pipewire 0.10.1, ash 0.38.0, nnnoiseless 0.5.2,
 rtrb 0.4.1, crossbeam-queue 0.3.14, serde 1.0.229 and serde_json 1.0.154.
-`cargo tree -d` reports only `bitflags` 2.13.2, reached through both the GTK and
-the PipeWire build graphs at the same version, so no crate is present in two
-versions. The baseline rule still applies: a release that raised the minimum GTK,
-libadwaita or PipeWire would be rejected regardless of its version number.
+`cargo tree -d` reports `bitflags` 2.13.2 once per build graph (the same version
+both times) and four build-time pairs at different versions: `nom` 7 (inside
+`bindgen`) and `nom` 8 (used by `libspa` at runtime), `shlex` 1 (`bindgen`) and
+`shlex` 2 (`cc`), `syn` 2 (`bindgen`) and `syn` 3 (the glib and futures proc
+macros), and `system-deps` 7 (the pipewire and spa sys crates) and
+`system-deps` 9 (the glib-sys family). Each difference is forced by the two
+binding generators; the duplicates are build tooling, and no two versions of
+the same crate are both linked into the installed binary. The baseline rule
+still applies: a release that raised the minimum GTK, libadwaita or PipeWire
+would be rejected regardless of its version number.
 
 Dependencies point one way. `pwe-dsp` depends only on `pwe-core` and on
 `nnnoiseless`, the Rust port of RNNoise that the noise reduction stage runs;
@@ -304,25 +310,32 @@ click a repeated sample produces at a buffer boundary.
 - **Only elementwise stages are off-loaded.** Recursive filters and spectral
   effects cannot be moved one block at a time without uploading their state.
   The setting is honest about the subset it accelerates.
-- **Noise reduction is fixed at 48 kHz.** RNNoise is defined on 480-sample
-  frames at 48 kHz, and so is `nnnoiseless`. At any other graph rate the stage
-  passes the signal through unchanged rather than resampling it: a resampler in
-  the callback would add latency and its own realtime budget, and the reference
-  pays for a Speex resampler to avoid that limit. `docs/feature-matrix.md`
-  records the reduction.
+- **Noise reduction runs at any graph rate.** RNNoise is defined on
+  480-sample frames at 48 kHz, and so is `nnnoiseless`. The stage resamples
+  the graph signal to and from 48 kHz with its own linear resampler
+  (`crates/dsp/src/effects/noise_reduction/resample.rs`), so it runs at any
+  negotiated rate instead of passing the signal through. The remaining
+  reduction is that no custom `.rnn` model is loaded: only the standard
+  model ships. `docs/feature-matrix.md` records it.
 - **The convolver ships built-in responses, not an IRS library.** Its five
   responses are synthesised deterministically at the graph rate and normalised,
   so it is a real partitioned convolution with a real 256-frame latency, but a
   reference `kernel-name` cannot be loaded. User impulse-response files would
   need a file parameter type in `pwe-core`, a file chooser in the editor and a
   control-thread reload path; none exists.
-- **The echo canceller is an NLMS filter, not WebRTC.** It has no delay
-  estimation: the *Echo delay* control tells it where to look, and the filter
-  length (5–40 ms) must cover the residual path. It has no double-talk detector,
-  so a loud local voice adapts the filter while it speaks, and no residual echo
-  suppressor or comfort noise. It is useful on the input pipeline, where the
-  output pipeline supplies its reference; on the output pipeline it passes the
-  signal through because there is no reference to subtract.
+- **The echo canceller is a normalised-LMS filter, not WebRTC.** It runs
+  per channel against the far-end reference the output pipeline publishes,
+  subtracts the estimate, and reports no added latency. *Automatic delay*
+  aligns the reference through a decimated cross-correlation estimator
+  (`crates/dsp/src/effects/echo_canceller/estimator.rs`), so an echo beyond
+  the manual window is still cancelled. *Double-talk detector* freezes
+  adaptation while the local speaker is loud, *High-pass* and its cutoff
+  keep rumble out of the filter, *Mode* (Mobile) caps the filter at 20 ms
+  and doubles the step, and *Automatic gain* lifts a quiet voice towards
+  −20 dB. It has no residual echo suppressor or comfort noise. It is useful
+  on the input pipeline, where the output pipeline supplies its reference; on
+  the output pipeline it passes the signal through because there is no
+  reference to subtract.
 - **The FFT inside that dependency is planned on first use.** `nnnoiseless`
   reaches its transforms through `easyfft`, which keeps a planner and a scratch
   buffer per transform length in a thread-local, and `nnnoiseless` itself keeps
@@ -687,10 +700,10 @@ argument-parsing dependency for seven flags. The application is started with
 parser never sees the options; `Application::run` hands it the whole process
 command line, and it rejects any option it does not know.
 
-`make install` installs the binary, the desktop entry, both icon sets and the
-built-in preset below `$(PREFIX)`. `packaging/` carries a `PKGBUILD` and a
-Flatpak manifest. The `make install` tree was inspected; no package was built or
-installed into the system here.
+`make install` installs the binary, the desktop entry, the AppStream
+metainfo, both icon sets and the built-in preset below `$(PREFIX)`.
+`packaging/` carries a `PKGBUILD` and a Flatpak manifest. The `make install`
+tree was inspected; no package was built or installed into the system here.
 
 ## 10. Error handling
 
@@ -741,10 +754,13 @@ installed into the system here.
 - The chain's latency is the sum of the enabled stages' declared latency, and the
   processor publishes it with the other counters; the limiter reports its
   lookahead in frames.
-- The noise reduction is checked for the frame its dependency defines: a rate
-  other than 48 kHz passes the signal through unchanged, the first frame of the
-  network is the dry input, a zero mix is transparent, the output gain scales the
-  result, and the output stays finite under abuse. It is also the one effect with
+- The noise reduction is checked against the frame its dependency defines and
+  the rate it is given: a non-48 kHz graph rate runs the denoiser through the
+  resampler, the resampler produces the expected sample count in both
+  directions, the first frame of the network is the dry input, a zero mix is
+  transparent, the output gain scales the result, the release time controls
+  how long the gate holds open, the gate opens on a voice frame, and the
+  output stays finite under abuse. It is also the one effect with
   its own live test: `crates/engine/tests/live_noise_reduction.rs` runs it in the
   real chain on a private sink, asserts that a −20 dB tone arrives at its own
   level and leaves more than 20 dB lower, and asserts that the underruns stay
@@ -817,7 +833,11 @@ installed into the system here.
   reference the engine feeds it: after 240 blocks the residual is below a fifth
   of the echo energy, a zero mix is transparent, no reference passes the signal
   through unchanged, zero adaptation leaves the near signal alone, and the
-  output stays finite at the extremes. The reference bus itself is checked for
+  output stays finite at the extremes. The alignment and control paths have
+  their own tests: automatic delay alignment cancels an echo beyond the manual
+  window, the double-talk detector freezes adaptation while a loud local voice
+  speaks, the high-pass removes direct current, the AGC lifts a quiet signal,
+  and the mobile mode caps the filter. The reference bus itself is checked for
   the interleaved round trip, short-read padding, overflow that keeps the newest
   frames and clearing, and the processor test pushes a block through an output
   processor and reads it from an input processor's chain.
@@ -1189,6 +1209,19 @@ is 63 times inside the 10.7 ms budget and 16 times inside the 2.67 ms one, so th
 fallbacks are scheduler stalls rather than a slow kernel. Read the two live tests
 together with the session's quantum and its load; neither figure is a property of
 the backend alone.
+
+**Re-measured on 2026-11-04.** With the desktop running (Intel Core
+i7-7500U, `rustc 1.99.1`, load average near three), the same benchmark
+measured the thirty-two-effect chain at 11 354 μs per 1024-frame block
+(1.9× realtime, 53.2 % of one core) and the heaviest legal chain, sixteen
+effects, at 10 508 μs (2.0× realtime, 49.3 %); the benchmark's own gate,
+the sixteen-effect chain inside 90 % of a block, passed. The per-effect
+list from that run and the spectrum figure (108.36 μs, 0.508 %) are in the
+test output; the GPU block timing measured 133.8 μs per 1024-frame stereo
+block against a 0.190 μs CPU gain stage, so the GPU remains a selectable
+backend rather than a speedup, as the paragraphs above record. The two GPU
+live tests passed on the same date with 34 GPU blocks each, 0 fallbacks
+and 0 disagreements.
 
 ## 13. Interface review
 
@@ -1741,3 +1774,32 @@ at the output over 26 624 processed frames; the input chain at -36.85 dB in and
 -42.85 dB out), the noise reduction, pitch shift and bass loudness tests passed,
 and both Vulkan tests passed with 82 and 38 GPU blocks, zero deadline fallbacks
 and zero disagreements.
+
+The re-verification pass of 2026-11-04 re-ran the standard checks and the
+harness on the current tree. `cargo fmt --all -- --check`,
+`cargo clippy --workspace --all-targets --all-features -- -D warnings` and
+`cargo test --workspace` (687 tests) all passed; the nine live tests passed
+again, the two Vulkan ones with 34 GPU blocks each and zero fallbacks; the CPU
+benchmark re-measured the thirty-two-effect chain at 11 354 µs per
+1024-frame block and the sixteen-effect chain at 10 508 µs (see section 12);
+the X11 whole-screen harness captured `menu`, `menu-developer` and
+`preset-menu` with their popovers visible, and the headless Wayland harness
+captured 32 light and 27 dark states with no failed capture and no clipped
+control; `make install DESTDIR=<staging> PREFIX=/usr` installed the binary,
+the desktop entry, the AppStream metainfo (new in this pass, validated with
+`appstreamcli validate --no-net --pedantic`), the icon sets and the six
+presets, and `make uninstall` removed exactly those files;
+`desktop-file-validate` accepted the desktop entry. The session default sink
+named a real device before and after the capture runs. The `@WxH` size hint
+on `effect:equalizer@1120x2300` still clamps to the virtual monitor, so the
+tall equalizer capture renders at 1280x868 like the others; the thirty-band
+page is scrolled, not fully visible in one frame.
+
+The AppStream metainfo validates with `appstreamcli validate --no-net
+--pedantic`; two pedantic notes are accepted deliberately. `cid-contains-`
+`uppercase-letter` refers to the application id itself, which is fixed by the
+desktop entry, the icon names and the Flatpak manifest and will not be
+renamed for a style lint. `releases-info-missing` reflects that 0.1.0 has not
+been released and no release date or notes are invented. The remaining info
+note, `developer-id-missing`, asks for a reverse-DNS developer id, which the
+project does not claim.
