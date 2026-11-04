@@ -7,6 +7,7 @@ APPLICATION_ID = io.github.D1ZZY4.PipewireEffects
 BINDIR = $(DESTDIR)$(PREFIX)/bin
 DATADIR = $(DESTDIR)$(PREFIX)/share
 APPDIR = $(DATADIR)/applications
+METADIR = $(DATADIR)/metainfo
 ICONDIR = $(DATADIR)/icons/hicolor
 PRESETDIR = $(DATADIR)/pipewire-effects/presets
 LOCALEDIR = $(DATADIR)/locale
@@ -37,6 +38,7 @@ translations:
 install: build translations
 	$(INSTALL) -Dm755 target/release/pipewire-effects $(BINDIR)/pipewire-effects
 	$(INSTALL) -Dm644 data/$(APPLICATION_ID).desktop $(APPDIR)/$(APPLICATION_ID).desktop
+	$(INSTALL) -Dm644 data/$(APPLICATION_ID).metainfo.xml $(METADIR)/$(APPLICATION_ID).metainfo.xml
 	$(INSTALL) -Dm644 data/icons/hicolor/scalable/apps/$(APPLICATION_ID).svg \
 		$(ICONDIR)/scalable/apps/$(APPLICATION_ID).svg
 	for size in 16 24 32 48 64 128 256; do \
@@ -65,6 +67,7 @@ install: build translations
 uninstall:
 	rm -f $(BINDIR)/pipewire-effects
 	rm -f $(APPDIR)/$(APPLICATION_ID).desktop
+	rm -f $(METADIR)/$(APPLICATION_ID).metainfo.xml
 	rm -f $(ICONDIR)/scalable/apps/$(APPLICATION_ID).svg
 	rm -f $(ICONDIR)/symbolic/apps/pipewire-effects-*.svg
 	@for name in "Default" "Podcast voice" "Music, speakers" "Headphones" "Bass boost" "Clean microphone"; do \

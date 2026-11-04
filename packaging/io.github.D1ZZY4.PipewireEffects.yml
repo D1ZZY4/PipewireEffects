@@ -25,13 +25,25 @@ modules:
       - install -Dm755 target/release/pipewire-effects /app/bin/pipewire-effects
       - install -Dm644 data/io.github.D1ZZY4.PipewireEffects.desktop
         /app/share/applications/io.github.D1ZZY4.PipewireEffects.desktop
+      - install -Dm644 data/io.github.D1ZZY4.PipewireEffects.metainfo.xml
+        /app/share/metainfo/io.github.D1ZZY4.PipewireEffects.metainfo.xml
       - install -Dm644 data/icons/hicolor/scalable/apps/io.github.D1ZZY4.PipewireEffects.svg
         /app/share/icons/hicolor/scalable/apps/io.github.D1ZZY4.PipewireEffects.svg
       - install -d /app/share/icons/hicolor/symbolic/apps
       - install -m644 data/icons/hicolor/symbolic/apps/*.svg
         /app/share/icons/hicolor/symbolic/apps/
       - install -Dm644 data/presets/default.json /app/share/pipewire-effects/presets/Default.json
+      - install -Dm644 data/presets/podcast-voice.json "/app/share/pipewire-effects/presets/Podcast voice.json"
+      - install -Dm644 data/presets/music-speakers.json "/app/share/pipewire-effects/presets/Music, speakers.json"
+      - install -Dm644 data/presets/headphones.json /app/share/pipewire-effects/presets/Headphones.json
+      - install -Dm644 data/presets/bass-boost.json "/app/share/pipewire-effects/presets/Bass boost.json"
+      - install -Dm644 data/presets/clean-microphone.json "/app/share/pipewire-effects/presets/Clean microphone.json"
       - install -Dm644 LICENSE /app/share/licenses/io.github.D1ZZY4.PipewireEffects/LICENSE
     sources:
       - type: dir
         path: .
+        skip:
+          - .git
+          - target
+          - references
+      - cargo-sources.json

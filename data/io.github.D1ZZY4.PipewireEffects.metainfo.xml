@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.D1ZZY4.PipewireEffects</id>
+  <launchable type="desktop-id">io.github.D1ZZY4.PipewireEffects.desktop</launchable>
+  <name>PipeWire Effects</name>
+  <summary>Audio effects processor for the Linux desktop</summary>
+  <developer>
+    <name>PipewireEffects contributors</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+
+  <url type="homepage">https://github.com/D1ZZY4/PipewireEffects</url>
+  <url type="bugtracker">https://github.com/D1ZZY4/PipewireEffects/issues</url>
+  <url type="vcs-browser">https://github.com/D1ZZY4/PipewireEffects</url>
+
+  <description>
+    <p>
+      PipeWire Effects processes the audio of the applications that are routed
+      into its virtual sink and plays the result on your output device. The
+      processing chain is built from thirty-two effects: equalisers,
+      compressors, gates, limiters, reverbs, pitch tools, noise reduction and
+      more, reordered and enabled per stage. A second, optional chain processes
+      the microphone and publishes a virtual source for applications that
+      record.
+    </p>
+    <p>
+      Effects are implemented natively in Rust and run inside the PipeWire
+      graph, with live meters, an EBU R128 loudness readout, a spectrum
+      analyser, presets (including EasyEffects preset import) and per-device
+      autoload. Persisted settings survive a restart, and a virtual sink and
+      source are published without touching the session's default route.
+    </p>
+    <ul>
+      <li>Output and input pipelines with independent chains</li>
+      <li>Per-stage enable, ordering and a level bar</li>
+      <li>Presets: built-in, user, import/export, EasyEffects conversion</li>
+      <li>Live meters, short-term loudness and a spectrum analyser</li>
+      <li>Native PipeWire integration, GTK4 and libadwaita interface</li>
+    </ul>
+  </description>
+
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+  </categories>
+
+  <keywords>
+    <keyword>PipeWire</keyword>
+    <keyword>audio</keyword>
+    <keyword>effects</keyword>
+    <keyword>equalizer</keyword>
+    <keyword>compressor</keyword>
+    <keyword>limiter</keyword>
+    <keyword>reverb</keyword>
+    <keyword>DSP</keyword>
+  </keywords>
+
+  <icon type="stock">io.github.D1ZZY4.PipewireEffects</icon>
+
+  <content_rating type="oars-1.1" />
+</component>

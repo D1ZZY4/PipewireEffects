@@ -78,6 +78,16 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
+      - name: Install validation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y appstream desktop-file-utils
+
+      - name: Validate packaging metadata
+        run: |
+          appstreamcli validate --no-net --pedantic data/io.github.D1ZZY4.PipewireEffects.metainfo.xml
+          desktop-file-validate data/io.github.D1ZZY4.PipewireEffects.desktop
+
       # Documentation is expected to build. There are no doc comments to check
       # for broken links, so this is a build smoke test rather than a lint.
       - name: Build documentation
