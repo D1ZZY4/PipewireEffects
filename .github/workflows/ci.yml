@@ -48,6 +48,34 @@ jobs:
       - name: Check formatting
         run: cargo fmt --all --check
 
+      # The project requires every hand-maintained source file to stay at or
+      # below 350 physical lines.
+      - name: Check the source line limit
+        run: |
+          over=$(find crates -name '*.rs' -type f -exec wc -l {} + | \
+            awk '$1 > 350 && $2 != "total" {print $2}')
+          if [ -n "$over" ]; then
+            echo "these files exceed 350 physical lines:" >&2
+            echo "$over" >&2
+            exit 1
+          fi
+
+      # The translation template ships in the repository and must stay in
+      # sync with the translatable strings.
+      - name: Install gettext
+        run: sudo apt-get install --no-install-recommends -y gettext
+
+      - name: Check the translation template
+        run: |
+          bash scripts/update-po.sh
+          changed=$(git diff -- po/pipewire-effects.pot | grep -E '^[+-]' \
+            | grep -vE '^(\+\+\+|---)' | grep -v 'POT-Creation-Date' || true)
+          if [ -n "$changed" ]; then
+            echo "po/pipewire-effects.pot is stale; run scripts/update-po.sh" >&2
+            echo "$changed" >&2
+            exit 1
+          fi
+
       # The repository builds with zero warnings, and this is what keeps it
       # that way.
       - name: Lint
