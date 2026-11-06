@@ -58,6 +58,8 @@ pub struct BassEnhancer {
     low_d: [Biquad; MAX_CHANNELS],
     floor_a: [Biquad; MAX_CHANNELS],
     floor_b: [Biquad; MAX_CHANNELS],
+    dc_x: [f32; MAX_CHANNELS],
+    dc_y: [f32; MAX_CHANNELS],
     rate: f32,
     signature: [f32; 2],
     dirty: bool,
@@ -80,6 +82,8 @@ impl BassEnhancer {
             low_d: [Biquad::default(); MAX_CHANNELS],
             floor_a: [Biquad::default(); MAX_CHANNELS],
             floor_b: [Biquad::default(); MAX_CHANNELS],
+            dc_x: [0.0; MAX_CHANNELS],
+            dc_y: [0.0; MAX_CHANNELS],
             rate: 48_000.0,
             signature: [f32::NAN; 2],
             dirty: true,
@@ -103,7 +107,7 @@ impl BassEnhancer {
 
     fn shape(driven: f32, blend: f32) -> f32 {
         let soft = driven / (1.0 + driven.abs());
-        let even = driven.abs() / (1.0 + driven.abs()) - 0.25;
+        let even = driven.abs() / (1.0 + driven.abs());
         soft * (1.0 - blend) + even * blend
     }
 }
@@ -138,6 +142,8 @@ impl Effect for BassEnhancer {
         for biquad in &mut self.floor_b {
             biquad.reset();
         }
+        self.dc_x.fill(0.0);
+        self.dc_y.fill(0.0);
     }
 
     fn process(&mut self, buffer: &mut AudioBuffer) {
@@ -171,6 +177,10 @@ impl Effect for BassEnhancer {
                 if floor_active {
                     generated = floor_b.process(floor_a.process(generated));
                 }
+                let dc_in = generated;
+                generated = dc_in - self.dc_x[channel] + 0.995 * self.dc_y[channel];
+                self.dc_x[channel] = dc_in;
+                self.dc_y[channel] = generated;
                 let mixed = if listen {
                     generated * amount
                 } else {

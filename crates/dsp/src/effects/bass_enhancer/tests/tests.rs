@@ -13,6 +13,49 @@ fn tone(frequency: f32, frames: usize) -> AudioBuffer {
 }
 
 #[test]
+fn silence_stays_silent() {
+    let params = ParamSet::new(specs());
+    params.set_f32("amount", 100.0).unwrap();
+    params.set_f32("gain", 12.0).unwrap();
+    let mut effect = BassEnhancer::new(params);
+    effect.prepare(AudioFormat::new(48_000, 2));
+    let mut buffer = AudioBuffer::new(2, 4096);
+    buffer.configure(2, 4096).unwrap();
+    effect.process(&mut buffer);
+    assert_eq!(buffer.peak(), 0.0);
+}
+
+#[test]
+fn a_constant_input_loses_its_dc() {
+    let params = ParamSet::new(specs());
+    params.set_f32("amount", 100.0).unwrap();
+    params.set_f32("listen", 1.0).unwrap();
+    let mut effect = BassEnhancer::new(params);
+    effect.prepare(AudioFormat::new(48_000, 2));
+    let mut buffer = AudioBuffer::new(2, 4096);
+    buffer.configure(2, 4096).unwrap();
+    for channel in 0..2 {
+        for sample in buffer.channel_mut(channel) {
+            *sample = 0.5;
+        }
+    }
+    for _ in 0..32 {
+        buffer.configure(2, 4096).unwrap();
+        for channel in 0..2 {
+            for sample in buffer.channel_mut(channel) {
+                *sample = 0.5;
+            }
+        }
+        effect.process(&mut buffer);
+    }
+    for channel in 0..2 {
+        let plan = buffer.channel(channel);
+        let mean = plan.iter().map(|value| value.abs()).sum::<f32>() / plan.len() as f32;
+        assert!(mean < 0.01, "residual DC {mean}");
+    }
+}
+
+#[test]
 fn a_bass_tone_gains_harmonic_content() {
     let params = ParamSet::new(specs());
     params.set_f32("amount", 100.0).unwrap();
@@ -91,8 +134,14 @@ fn the_new_controls_are_published() {
 
 #[test]
 fn a_higher_harmonics_control_adds_more_energy() {
-    let gentle = energy(&rendered(&[("amount", 100.0), ("harmonics", 1.0)], 80.0));
-    let driven = energy(&rendered(&[("amount", 100.0), ("harmonics", 9.0)], 80.0));
+    let gentle = energy(&rendered(
+        &[("amount", 100.0), ("harmonics", 1.0), ("listen", 1.0)],
+        80.0,
+    ));
+    let driven = energy(&rendered(
+        &[("amount", 100.0), ("harmonics", 9.0), ("listen", 1.0)],
+        80.0,
+    ));
     assert!(driven > gentle * 1.1, "{driven} against {gentle}");
 }
 
