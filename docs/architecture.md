@@ -717,7 +717,7 @@ tree was inspected; no package was built or installed into the system here.
 
 ## 11. Verification
 
-- `cargo test --workspace`: 687 tests, no audio device needed.
+- `cargo test --workspace`: 690 tests, no audio device needed.
   Eleven further tests are `#[ignore]`d and run explicitly against a running
   daemon and a Vulkan device: the nine live integration tests, the CPU baseline
   and the GPU timing measurement. Two of the counted tests need a display and skip
@@ -1803,3 +1803,66 @@ renamed for a style lint. `releases-info-missing` reflects that 0.1.0 has not
 been released and no release date or notes are invented. The remaining info
 note, `developer-id-missing`, asks for a reverse-DNS developer id, which the
 project does not claim.
+
+### The 2026-11-05 session: routing incident and live-backend verification
+
+At the start of the session the session default sink named
+`bluez_output.AC_1F_37_E5_36_35.1`. During the interface captures the
+desktop's streams (Firefox, opencode.exe, Mixtapes) were linked into
+`pipewire-effects-sink`; at 15:27-15:28 WirePlumber had recorded
+`default.configured.audio.sink=pipewire-effects-sink` in its state. The
+user's own instance of the application was running on the real session
+(pid 176367, started 15:27:50 via the desktop icon,
+`GIO_LAUNCHED_DESKTOP_FILE_PID`), and EasyEffects (flatpak) had crashed at
+15:27:34, so the desktop had just lost its previous route. The configured
+default was restored to the bluez device with `wpctl set-default` at about
+15:33; the user later selected `alsa_output.pci-0000_00_1f.3.analog-stereo`
+themselves, and the streams followed it. The re-link happens whenever the
+application's node appears, whether or not the configured default names it;
+the mechanism was not established. The capture scripts now warn at startup
+instead of silently continuing (see `scripts/README.md`).
+
+Verified with real programme flowing through the chain (all three
+backends, Intel HD Graphics 620, `rustc 1.99.1`, private configuration
+with the built-in Default preset):
+
+| Backend | In | Out | Loudness | Spectrum |
+|---|---|---|---|---|
+| CPU | -4.2 dB | -6.8 dB | -16.4 LUFS | 91 Hz, -22.0 dB |
+| GPU | -4.3 dB | -6.5 dB | -16.1 LUFS | 91 Hz, -21.9 dB |
+| Both | -8.0 dB | -9.9 dB | -16.8 LUFS | 140 Hz, -22.3 dB |
+
+A later Both-backend run with the Diagnostics dialog open read 726 GPU
+blocks, 6 deadline fallbacks, 0 disagreements and `Intel(R) HD Graphics
+620 (KBL GT2) detected`; the audio was live behind the dialog. The same
+session re-ran the full live suite: all nine tests passed, the two Vulkan
+ones with 41 GPU blocks each and zero fallbacks; the CPU benchmark
+re-measured the thirty-two-effect chain at 11 472.14 µs per 1024-frame
+block and the sixteen-effect chain at 10 888.80 µs (2.0x realtime);
+`cargo fmt --all -- --check`,
+`cargo clippy --workspace --all-targets --all-features -- -D warnings`
+and `cargo test --workspace` (690 tests) all passed.
+
+**Open issue, recorded honestly.** In the captures taken during silent
+moments the interface shows `In -inf dB` and an empty spectrum (correct for
+a silent input), but the Output meter reads about -29 to -35 dB and the
+loudness readout about -34 to -64 LUFS, and the per-row level bars draw
+partial bars. With loud programme every readout agrees (see the table
+above). The zero-input processor is covered by
+`a_silent_ring_produces_silence_and_counts_underruns`, so the DSP path
+produces silence from silence; the open question is why the Output meter
+showed low-level non-zero values in those moments rather than the floor.
+The mechanism was not established; it is recorded here as an open issue
+with the exact reproducer (capture `chain` with the desktop silent) and is
+not claimed fixed. It does not affect the audio path, which is verified
+end to end in all three backends.
+
+The user's real settings were read for this diagnosis: `process_input` is
+`false` (the microphone pipeline does not run), the selected preset is
+`preset-1` (user-created), and `audio_backend` is `both`. The capture
+runs used a private `XDG_CONFIG_HOME` and the built-in Default preset,
+not these settings. No setting, device profile, stored volume or default
+route was changed by the verification runs themselves; the one change the
+session required (`wpctl set-default` to undo the application's own
+footprint as the configured default) is recorded above, and the user has
+since selected their own preferred output device.

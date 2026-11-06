@@ -89,6 +89,23 @@ earlier run left it there, restore the real device with `wpctl set-default
 nodes as the default, and never write the user's WirePlumber state by hand
 unless you are undoing the app's own footprint.
 
+Two facts from the 2026-11-05 session sharpen this rule:
+
+- WirePlumber re-links the desktop's streams into the virtual sink whenever
+  it appears, whether or not the configured default names it; the mechanism
+  (a stored per-application route or a session-manager policy) was not
+  established. Check `wpctl status` output, not only the metadata key, when in
+  doubt.
+- `scripts/capture-ui.sh` and `scripts/capture-screen.sh` now print a warning
+  when the configured default names the app's virtual sink, and they never
+  re-route the desktop either way. They only restore a real default that was
+  in place when the run started.
+
+Do not kill, restart or reconfigure the user's PipeWire, session manager or
+audio applications to make a capture or a test pass. If the desktop cannot be
+kept out of the chain for a measurement, take the measurement with real
+programme flowing and say so in the report.
+
 A compile, a single screenshot or a unit test is not proof that a UI control or
 an audio effect works. Distinguish verified facts from assumptions in reports.
 

@@ -300,7 +300,7 @@ can build, plus the thirty-two-effect figure for information
 cargo test --release -p pwe-dsp --test benchmark -- --ignored --nocapture
 ```
 
-687 tests, none of which need an audio device or a display; the two
+690 tests, none of which need an audio device or a display; the two
 icon lookups skip themselves when no display is available. They cover biquad
 designs against their analytic magnitude response, the effects against measured
 signal levels and numerical bounds, the analyser's bands against the level of a

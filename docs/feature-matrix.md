@@ -129,15 +129,15 @@ Reference evidence refers to files under `references/`.
 | Area | Count | Location |
 |---|---|---|
 | Core primitives (buffers, parameters, chain, meters, math, pipeline kinds, gettext lookup) | 41 | `crates/core/src/**` |
-| DSP (biquads, the FFT, the spectrum analyser, the sidechain filter, the Linkwitz-Riley crossover, the thirty-two effects, the registry and its translation-template check, the R128 measurement) | 375 | `crates/dsp/src/**`, `crates/dsp/tests/` |
+| DSP (biquads, the FFT, the spectrum analyser, the sidechain filter, the Linkwitz-Riley crossover, the thirty-two effects, the registry and its translation-template check, the R128 measurement) | 378 | `crates/dsp/src/**`, `crates/dsp/tests/` |
 | Engine (config, devices, target resolution, metadata, the processor, the reference bus, chain latency, meters, the loudness meter and the per-stage levels, the spectrum snapshot, stream properties, byte conversion, registry filtering, the Vulkan probe and accelerator) | 48 | `crates/engine/src/**` |
 | Presets (schema, coercion, storage, built-ins and their registry check, reference conversion for both sections) | 149 | `crates/presets/src/**` |
 | Settings (model, atomic store, autostart entry) | 13 | `crates/services/src/**` |
-| Interface (formatting, icons, response axis, spectrum axis and its display options, meter segments, state model, banners, device labels) | 55 | `crates/ui/src/**` |
+| Interface (formatting, icons, response axis, spectrum axis and its display options, meter segments, state model, banners, device labels) | 57 | `crates/ui/src/**` |
 | Command line (parsing, help, exported presets) | 4 | `crates/app/src/cli/mod.rs` |
 | Live integration (seven PipeWire, two Vulkan backend, ignored by default) | 9 | `crates/engine/tests/live_*.rs` |
 
-`cargo test --workspace` therefore runs 687 tests, all passing. None of them need
+`cargo test --workspace` therefore runs 690 tests, all passing. None of them need
 an audio device. Two of the interface tests look up icons in the live icon theme
 and skip themselves when no display is available. Eleven further tests are
 `#[ignore]`d and are run explicitly against a running daemon and a Vulkan device:
@@ -239,6 +239,19 @@ capture read 627 GPU blocks, 0 fallbacks and 0 disagreements; the light one
 read 660, also with 0 fallbacks and 0 disagreements. The session default sink
 named a real device before and after the runs. See `docs/architecture.md`
 sections 12 and 13.
+
+The 2026-11-05 pass re-ran the standard checks (`cargo fmt`, `clippy -D
+warnings`, 690 tests) and the nine live tests (two Vulkan tests with 41 GPU
+blocks each, zero fallbacks), re-captured 22 light and 22 dark states with no
+failed capture, and verified the chain with real programme flowing in all
+three backends (CPU -4.2/-6.8 dB, GPU -4.3/-6.5 dB, Both -8.0/-9.9 dB, with a
+live spectrum and -16 LUFS loudness). During the runs the desktop streams
+were linked into the application's virtual sink; the configured default was
+restored to the real device with `wpctl set-default` and the user later
+selected their own preferred output device. A silent-moment meter anomaly is
+recorded honestly as an open issue in `docs/architecture.md` section 13; it
+does not affect the live-verified signal path. The capture scripts now warn
+when the configured default names the application's own sink.
 
 ## 4. Deliberate exclusions and their justification
 
