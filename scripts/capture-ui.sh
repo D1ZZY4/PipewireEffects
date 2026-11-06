@@ -47,6 +47,13 @@ It never changes the real session: the Wayland socket, the config directory and
 the settings live in a private temporary tree, and only PIPEWIRE_RUNTIME_DIR
 points at the running daemon so the engine can connect.
 
+If the session's configured default sink names this application's own virtual
+sink (because an earlier session left it that way, or you selected it), the
+desktop is routed through the chain and the captures contain real programme
+audio. The script prints a warning and does not re-route your audio either
+way; set a real device as the default with 'wpctl set-default <id>' if you
+want the desktop silent during captures.
+
 Exit status is non-zero when a state produced no screenshot.
 EOF
 }
@@ -69,10 +76,23 @@ for tool in gnome-shell dbus-run-session; do
 done
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/pipewire-effects-capture.XXXXXX")
+start_sink=$(pw-metadata -n default 2>/dev/null |
+    sed -n 's/.*default\.configured\.audio\.sink.*"name": *"\([^"]*\)".*/\1/p' | head -1)
+start_is_own=no
+case "$start_sink" in
+    pipewire-effects-sink|pipewire-effects-source) start_is_own=yes ;;
+esac
 real_sink_id=""
-if command -v wpctl >/dev/null 2>&1; then
+if [ "$start_is_own" = "no" ] && command -v wpctl >/dev/null 2>&1; then
     real_sink_id=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null |
         sed -n 's/^id \([0-9][0-9]*\),.*/\1/p')
+fi
+if [ "$start_is_own" = "yes" ]; then
+    echo "capture-ui: WARNING: the session's configured default sink is '$start_sink'" >&2
+    echo "capture-ui: the desktop is routed through PipeWire Effects right now," >&2
+    echo "capture-ui: so captures will contain real programme audio." >&2
+    echo "capture-ui: the script will not re-route your audio; set a real device" >&2
+    echo "capture-ui: as the default (wpctl set-default <id>) if you want silence." >&2
 fi
 restore_default_sink() {
     if [ -n "$real_sink_id" ] && command -v wpctl >/dev/null 2>&1 &&

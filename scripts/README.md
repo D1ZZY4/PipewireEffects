@@ -28,10 +28,13 @@ daemon the headless session left running.
 
 `PIPEWIRE_RUNTIME_DIR` is the only variable that points at the running session,
 so the engine connects to your PipeWire daemon and creates its own virtual
-nodes. The script records the session's default sink before it starts and
-restores it on exit if the run left `default.configured.audio.sink` naming
-`pipewire-effects-sink`; it never restarts PipeWire and never writes to your
-configuration.
+nodes. The script checks the session's configured default sink before it
+starts and prints a warning when it names this application's own virtual sink,
+because then the desktop is routed through the chain and the captures contain
+real programme audio; it never re-routes your audio either way. When the
+default was a real device at the start of the run, the script restores it on
+exit if the run left it naming `pipewire-effects-sink`; it never restarts
+PipeWire and never writes to your configuration.
 
 Because GNOME refuses `org.gnome.Shell.Screenshot` to other clients, the PNG is
 the window's own render tree through `PIPEWIRE_EFFECTS_UI_CAPTURE`, not a
@@ -194,9 +197,13 @@ One caveat about the sessions these scripts run in. They point
 `PIPEWIRE_RUNTIME_DIR` at the running daemon, so the real session manager sees
 the application's virtual nodes. If the session's `default.configured.audio.sink`
 already names `pipewire-effects-sink` — which an earlier experiment with
-`wpctl set-default` can leave behind — the application's own sink becomes the
-session default for as long as it runs, and every application's audio goes
-through the chain. Check it before and after a capture:
+`wpctl set-default` can leave behind, or which you selected yourself — the
+application's own sink is the session default for as long as it runs, and every
+application's audio goes through the chain. `capture-ui.sh` and
+`capture-screen.sh` now check this at startup and print a warning; they never
+re-route your audio either way. The desktop streams are re-linked to the virtual sink by WirePlumber itself
+whenever it appears, so they carry real programme audio through the chain for
+the duration of a capture. Check it before and after a capture:
 
 ```sh
 pw-metadata -n default | grep default.audio.sink

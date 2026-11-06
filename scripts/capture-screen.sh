@@ -67,10 +67,23 @@ for tool in Xvfb dbus-run-session import; do
 done
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/pipewire-effects-screen.XXXXXX")
+start_sink=$(pw-metadata -n default 2>/dev/null |
+    sed -n 's/.*default\.configured\.audio\.sink.*"name": *"\([^"]*\)".*/\1/p' | head -1)
+start_is_own=no
+case "$start_sink" in
+    pipewire-effects-sink|pipewire-effects-source) start_is_own=yes ;;
+esac
 real_sink_id=""
-if command -v wpctl >/dev/null 2>&1; then
+if [ "$start_is_own" = "no" ] && command -v wpctl >/dev/null 2>&1; then
     real_sink_id=$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null |
         sed -n 's/^id \([0-9][0-9]*\),.*/\1/p')
+fi
+if [ "$start_is_own" = "yes" ]; then
+    echo "capture-screen: WARNING: the session's configured default sink is '$start_sink'" >&2
+    echo "capture-screen: the desktop is routed through PipeWire Effects right now," >&2
+    echo "capture-screen: so captures contain real programme audio." >&2
+    echo "capture-screen: the script will not re-route your audio; set a real device" >&2
+    echo "capture-screen: as the default (wpctl set-default <id>) if you want silence." >&2
 fi
 restore_default_sink() {
     if [ -n "$real_sink_id" ] && command -v wpctl >/dev/null 2>&1 &&
